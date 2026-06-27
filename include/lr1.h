@@ -4,6 +4,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <iostream>
 
 struct LR1Item {
     int productionId;
@@ -20,6 +21,8 @@ struct LR1Item {
                dotPos       == o.dotPos       &&
                lookahead    == o.lookahead;
     }
+
+     std::string toString(const Grammar& g) const;
 };
 
 using ItemSet = std::set<LR1Item>;
@@ -39,7 +42,7 @@ struct Action {
     int        value = 0; // state id for SHIFT, production id for REDUCE
 };
 
-// The complete LR(1) parse table
+//LR(1) parse table
 struct ParseTable {
     std::map<int, std::map<std::string, Action>> action;
     std::map<int, std::map<std::string, int>>    gotoTable;
@@ -57,9 +60,13 @@ public:
 
     ParseTable&         getTable()  { return table_; }
     std::vector<State>& getStates() { return states_; }
+    const ParseTable&   getTable()const { return table_; }
 
     // Transition map: transitions_[fromState][symbolName] = toState
     std::map<int, std::map<std::string, int>> transitions_;
+
+    void printStates(std::ostream& out = std::cout) const;
+    void printTable(std::ostream& out = std::cout) const;
 
 private:
     Grammar&            grammar_;

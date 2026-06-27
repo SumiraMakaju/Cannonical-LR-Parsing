@@ -1,4 +1,6 @@
 #include "grammar.h"
+#include <algorithm>
+#include <iomanip>
 
 Symbol EPSILON     = {"eps", true};
 Symbol END_OF_INPUT = {"$",  true};
@@ -8,7 +10,9 @@ Symbol nonTerminal(const std::string& name) { return {name, false}; }
 
 // Iterative fixed-point computation of FIRST sets for all grammar symbols
 void Grammar::computeFirstSets() {
+
     // Terminals: FIRST(t) = {t}
+
     for (const auto& t : terminals) {
         firstSets[t] = {t};
     }
@@ -16,6 +20,7 @@ void Grammar::computeFirstSets() {
     firstSets[END_OF_INPUT] = {END_OF_INPUT};
 
     // Non-terminals start empty
+
     for (const auto& nt : nonTerminals) {
         firstSets[nt] = {};
     }
@@ -76,3 +81,34 @@ std::set<Symbol> Grammar::first(const std::vector<Symbol>& seq, const Symbol& lo
     if (allDeriveEpsilon) result.insert(lookahead);
     return result;
 }
+
+void Grammar::print(std::ostream& out) const {
+    out << "\n=== Grammar ===\n";
+    for (const auto& p : productions) {
+        out << "  [" << p.id << "] " << p.lhs.name << " ->";
+        for (const auto& s : p.rhs) out << " " << s.name;
+        out << "\n";
+    }
+ 
+    out << "\nTerminals:";
+    for (const auto& t : terminals) out << " " << t.name;
+    out << "\n";
+ 
+    out << "Non-terminals:";
+    for (const auto& nt : nonTerminals) out << " " << nt.name;
+    out << "\n";
+ 
+    out << "\nFIRST sets:\n";
+    for (const auto& [sym, fset] : firstSets) {
+        if (sym == EPSILON || sym == END_OF_INPUT) continue;
+        out << "  FIRST(" << sym.name << ") = {";
+        bool first = true;
+        for (const auto& f : fset) {
+            if (!first) out << ", ";
+            first = false;
+            out << f.name;
+        }
+        out << "}\n";
+    }
+}
+

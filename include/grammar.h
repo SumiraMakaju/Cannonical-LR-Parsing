@@ -3,6 +3,7 @@
 #include <vector>
 #include <map>
 #include <set>
+#include <iostream>
 
 //grammar symbol
 struct Symbol {
@@ -37,6 +38,8 @@ struct Grammar {
 
     // Compute FIRST of a sequence of symbols followed by a lookahead terminal
     std::set<Symbol> first(const std::vector<Symbol>& seq, const Symbol& lookahead);
+
+     void print(std::ostream& out = std::cout) const;
 };
 
 // Factory helpers

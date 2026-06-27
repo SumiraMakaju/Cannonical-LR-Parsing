@@ -2,11 +2,12 @@
 #include "lr1.h"
 #include <string>
 #include <vector>
+#include <iostream>
 
 struct ParseStep {
     std::vector<int>         stateStack;
     std::vector<std::string> symbolStack;
-    std::vector<std::string> input;        
+    std::vector<std::string> remainingInput;       
     std::string              action;     
     std::string              actionType;  
     int                      reduceProduction; 
@@ -29,10 +30,20 @@ private:
     ParseTable& table_;
 };
 
-std::string toJSON(
-    const Grammar&                                    g,
-    const std::vector<State>&                         states,
+std::string serializeToJSON(
+    const Grammar&                                   g,
+    const std::vector<State>&                        states,
     const std::map<int, std::map<std::string, int>>& transitions,
-    const ParseTable&                                 table,
-    const ParseResult&                                result
+    const ParseTable&                                table,
+    const ParseResult&                               result
+);
+
+void printParseTrace(const ParseResult& result, std::ostream& out = std::cout);
+
+
+void printFullReport(
+    const Grammar&     g,
+    const LR1Builder&  builder,
+    const ParseResult& result,
+    std::ostream&      out = std::cout
 );

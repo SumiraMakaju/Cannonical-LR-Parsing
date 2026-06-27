@@ -1,5 +1,20 @@
 #include "lr1.h"
-#include <stdexcept>
+//#include <stdexcept>
+#include <algorithm>
+#include <iomanip>
+#include <sstream>
+
+std::string LR1Item::toString(const Grammar& g) const {
+    const Production& prod = g.productions[static_cast<size_t>(productionId)];
+    std::string s = prod.lhs.name + " ->";
+    for (int i = 0; i <= static_cast<int>(prod.rhs.size()); i++) {
+        if (i == dotPos) s += " .";
+        if (i < static_cast<int>(prod.rhs.size()))
+            s += " " + prod.rhs[static_cast<size_t>(i)].name;
+    }
+    s += ",  " + lookahead.name;
+    return s;
+}
 
 LR1Builder::LR1Builder(Grammar& g) : grammar_(g) {}
 
@@ -79,7 +94,7 @@ int LR1Builder::findOrAddState(const ItemSet& items) {
     return id;
 }
 
-// Build the full canonical LR(1) collection and record all transitions.
+// Build the full canonical LR(1) collection and record all transitions
 void LR1Builder::build() {
     // Seed: [S' -> . S , $]
     LR1Item startItem{0, 0, END_OF_INPUT};
@@ -116,13 +131,13 @@ void LR1Builder::buildTable() {
             const Production& prod = grammar_.productions[item.productionId];
 
             if (item.dotPos < static_cast<int>(prod.rhs.size())) {
-                // Dot not at end: shift or goto
+                // Dot not at end
                 const Symbol& nextSym = prod.rhs[item.dotPos];
                 auto it = transitions_[state.id].find(nextSym.name);
                 if (it == transitions_[state.id].end()) continue;
 
                 if (nextSym.isTerminal) {
-                    // SHIFT action
+                    //shift
                     Action act{ActionType::SHIFT, it->second};
                     auto& cell = table_.action[state.id][nextSym.name];
 
@@ -135,7 +150,7 @@ void LR1Builder::buildTable() {
                     }
                     cell = act;
                 } else {
-                    // GOTO entry (non-terminal)
+                    //goto
                     table_.gotoTable[state.id][nextSym.name] = it->second;
                 }
 
@@ -170,4 +185,67 @@ void LR1Builder::buildTable() {
             }
         }
     }
+}
+
+void LR1Builder::printTable(std::ostream& out) const {
+    auto actionStr = [](const Action& a) -> std::string {
+        switch (a.type) {
+            case ActionType::SHIFT:  return "s" + std::to_string(a.value);
+            case ActionType::REDUCE: return "r" + std::to_string(a.value);
+            case ActionType::ACCEPT: return "acc";
+            default:                 return ".";
+        }
+    };
+ 
+    // Collect ordered terminal and non-terminal columns
+    std::vector<std::string> terms, nts;
+    for (const auto& t : grammar_.terminals) {
+        if (t != END_OF_INPUT) terms.push_back(t.name);
+    }
+    terms.push_back("$");
+    for (const auto& nt : grammar_.nonTerminals) {
+        if (nt != grammar_.augmentedStart) nts.push_back(nt.name);
+    }
+    std::sort(terms.begin(), terms.end());
+    std::sort(nts.begin(), nts.end());
+ 
+    const int W = 7;
+    out << "\n=== Parse Table ===\n";
+    out << std::setw(6) << "State";
+    out << "  ";
+    for (const auto& t : terms) out << std::setw(W) << t;
+    out << "  ";
+    for (const auto& n : nts)  out << std::setw(W) << n;
+    out << "\n" << std::string(6 + 3 + terms.size() * W + 3 + nts.size() * W, '-') << "\n";
+ 
+    for (const auto& state : states_) {
+        out << std::setw(6) << state.id << "  ";
+        for (const auto& t : terms) {
+            auto rowIt = table_.action.find(state.id);
+            if (rowIt != table_.action.end()) {
+                auto colIt = rowIt->second.find(t);
+                if (colIt != rowIt->second.end()) {
+                    out << std::setw(W) << actionStr(colIt->second);
+                    continue;
+                }
+            }
+            out << std::setw(W) << ".";
+        }
+        out << "  ";
+        for (const auto& n : nts) {
+            auto rowIt = table_.gotoTable.find(state.id);
+            if (rowIt != table_.gotoTable.end()) {
+                auto colIt = rowIt->second.find(n);
+                if (colIt != rowIt->second.end()) {
+                    out << std::setw(W) << colIt->second;
+                    continue;
+                }
+            }
+            out << std::setw(W) << ".";
+        }
+        out << "\n";
+    }
+ 
+    out << "\nConflicts: " << (table_.hasConflict ? "YES" : "NONE") << "\n";
+    for (const auto& c : table_.conflicts) out << "  " << c << "\n";
 }
