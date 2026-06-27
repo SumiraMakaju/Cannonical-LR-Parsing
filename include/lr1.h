@@ -6,8 +6,6 @@
 #include <string>
 #include <iostream>
 
-// One LR(1) item: [A -> alpha . beta, a]
-// dotPos is the index in rhs where the dot sits (0 = before first symbol)
 struct LR1Item {
     int    productionId;
     int    dotPos;
@@ -24,7 +22,6 @@ struct LR1Item {
         return lookahead < o.lookahead;
     }
 
-    // Format as "A -> alpha . beta, la"
     std::string toString(const Grammar& g) const;
 };
 
