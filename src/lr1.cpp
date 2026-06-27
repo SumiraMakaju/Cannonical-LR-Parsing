@@ -2,7 +2,6 @@
 #include <algorithm>
 #include <iomanip>
 #include <sstream>
-#include <iostream>
 
 std::string LR1Item::toString(const Grammar& g) const {
     const Production& prod = g.productions[static_cast<size_t>(productionId)];
@@ -61,7 +60,7 @@ ItemSet LR1Builder::closure(const ItemSet& items) {
     return result;
 }
 
-// GOTO(items, sym
+// GOTO(items, sym): advance dot past sym in every matching item, then close
 ItemSet LR1Builder::gotoSet(const ItemSet& items, const Symbol& sym) {
     ItemSet kernel;
     for (const auto& item : items) {
@@ -75,6 +74,7 @@ ItemSet LR1Builder::gotoSet(const ItemSet& items, const Symbol& sym) {
     return closure(kernel);
 }
 
+// Return id of an existing state matching items, or create a new one
 int LR1Builder::findOrAddState(const ItemSet& items) {
     for (const auto& s : states_) {
         if (s.items == items) return s.id;
@@ -84,7 +84,7 @@ int LR1Builder::findOrAddState(const ItemSet& items) {
     return id;
 }
 
-//Build the full canonical LR(1) collection via BFS, recording transitions
+// Build the full canonical LR(1) collection via BFS, recording transitions
 void LR1Builder::build() {
     LR1Item start{0, 0, END_OF_INPUT};
     findOrAddState(closure({start}));
@@ -110,7 +110,7 @@ void LR1Builder::build() {
     buildTable();
 }
 
-// Fill ACTION and GOTO
+// Fill ACTION and GOTO parse table entries from the automaton
 void LR1Builder::buildTable() {
     for (const auto& state : states_) {
         for (const auto& item : state.items) {

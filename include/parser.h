@@ -4,25 +4,28 @@
 #include <vector>
 #include <iostream>
 
+// Snapshot of the parser state at one step
 struct ParseStep {
     std::vector<int>         stateStack;
     std::vector<std::string> symbolStack;
-    std::vector<std::string> remainingInput;       
-    std::string              action;     
-    std::string              actionType;  
-    int                      reduceProduction; 
+    std::vector<std::string> remainingInput; 
+    std::string              action;         
+    std::string              actionType;     
+    int                      reduceProduction = -1; 
 };
 
+// Complete result returned by Parser::parse()
 struct ParseResult {
-    bool                    accepted;
-    std::string             errorMessage;
-    std::vector<ParseStep>  steps;
+    bool                   accepted     = false;
+    std::string            errorMessage;
+    std::vector<ParseStep> steps;
 };
 
-//Stack-driven
+// LR(1) stack-driven parser
 class Parser {
 public:
     Parser(Grammar& g, ParseTable& t);
+
     ParseResult parse(const std::vector<std::string>& tokens);
 
 private:
@@ -38,9 +41,10 @@ std::string serializeToJSON(
     const ParseResult&                               result
 );
 
+// Print a human-readable parse trace table to a stream
 void printParseTrace(const ParseResult& result, std::ostream& out = std::cout);
 
-
+// Print the grammar, states, table, and result summary to a stream
 void printFullReport(
     const Grammar&     g,
     const LR1Builder&  builder,

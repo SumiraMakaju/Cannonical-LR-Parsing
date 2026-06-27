@@ -1,17 +1,13 @@
 #include "parser.h"
 #include <sstream>
 #include <algorithm>
-//#include <stdexcept>
 #include <iomanip>
 
 Parser::Parser(Grammar& g, ParseTable& t) : grammar_(g), table_(t) {}
 
-// Run the LR(1) stack-driven parse and record every step for the trace.
 ParseResult Parser::parse(const std::vector<std::string>& tokens) {
     ParseResult result;
-    result.accepted = false;
 
-    // Append end-of-input marker
     std::vector<std::string> input = tokens;
     input.push_back("$");
 
@@ -20,43 +16,40 @@ ParseResult Parser::parse(const std::vector<std::string>& tokens) {
     int pos = 0;
 
     while (true) {
-        int curState        = stateStack.back();
-        const std::string& curToken = input[static_cast<size_t>(pos)];
+        int               curState = stateStack.back();
+        const std::string& curTok  = input[static_cast<size_t>(pos)];
 
-        // Capture snapshot before acting
         ParseStep step;
-        step.stateStack        = stateStack;
-        step.symbolStack       = symbolStack;
+        step.stateStack       = stateStack;
+        step.symbolStack      = symbolStack;
         step.remainingInput   = std::vector<std::string>(input.begin() + pos, input.end());
-        step.reduceProduction  = -1;
+        step.reduceProduction = -1;
 
         // Look up action
         auto rowIt = table_.action.find(curState);
         if (rowIt == table_.action.end() ||
-            rowIt->second.find(curToken) == rowIt->second.end() ||
-            rowIt->second.at(curToken).type == ActionType::ERROR) {
-
-            step.action     = "Error: no action for state " + std::to_string(curState) +
-                              " on '" + curToken + "'";
+            rowIt->second.find(curTok) == rowIt->second.end() ||
+            rowIt->second.at(curTok).type == ActionType::ERROR) {
+            step.action     = "Error: no action for state " +
+                              std::to_string(curState) + " on '" + curTok + "'";
             step.actionType = "error";
             result.steps.push_back(step);
             result.errorMessage = step.action;
             return result;
         }
 
-        const Action& act = rowIt->second.at(curToken);
+        const Action& act = rowIt->second.at(curTok);
 
         if (act.type == ActionType::SHIFT) {
-            step.action     = "Shift " + curToken + ", go to state " + std::to_string(act.value);
+            step.action     = "Shift " + curTok + ", go to state " + std::to_string(act.value);
             step.actionType = "shift";
             result.steps.push_back(step);
-
             stateStack.push_back(act.value);
-            symbolStack.push_back(curToken);
+            symbolStack.push_back(curTok);
             pos++;
 
         } else if (act.type == ActionType::REDUCE) {
-            const Production& prod  = grammar_.productions[static_cast<size_t>(act.value)];
+            const Production& prod   = grammar_.productions[static_cast<size_t>(act.value)];
             int               rhsLen = static_cast<int>(prod.rhs.size());
 
             std::string prodStr = prod.lhs.name + " ->";
@@ -67,21 +60,19 @@ ParseResult Parser::parse(const std::vector<std::string>& tokens) {
             step.reduceProduction  = act.value;
             result.steps.push_back(step);
 
-            // Pop rhs length worth of states and symbols
             for (int i = 0; i < rhsLen; i++) {
                 stateStack.pop_back();
                 symbolStack.pop_back();
             }
 
-            // Push lhs symbol and look up GOTO
             symbolStack.push_back(prod.lhs.name);
-            int topState = stateStack.back();
+            int top = stateStack.back();
 
-            auto gotoRow = table_.gotoTable.find(topState);
+            auto gotoRow = table_.gotoTable.find(top);
             if (gotoRow == table_.gotoTable.end() ||
                 gotoRow->second.find(prod.lhs.name) == gotoRow->second.end()) {
                 result.errorMessage = "GOTO error: no entry for state " +
-                                      std::to_string(topState) + " on " + prod.lhs.name;
+                                      std::to_string(top) + " on " + prod.lhs.name;
                 return result;
             }
             stateStack.push_back(gotoRow->second.at(prod.lhs.name));
@@ -116,7 +107,6 @@ static std::string actionCode(const Action& a) {
         default:                 return "";
     }
 }
-
 std::string serializeToJSON(
     const Grammar&                                   g,
     const std::vector<State>&                        states,
@@ -126,7 +116,7 @@ std::string serializeToJSON(
 ) {
     std::ostringstream o;
     o << "{\n";
- 
+
     // Productions
     o << "\"productions\": [\n";
     for (int i = 0; i < static_cast<int>(g.productions.size()); i++) {
@@ -141,7 +131,7 @@ std::string serializeToJSON(
         o << "\n";
     }
     o << "],\n";
- 
+
     // States with their LR(1) items
     o << "\"states\": [\n";
     for (int i = 0; i < static_cast<int>(states.size()); i++) {
@@ -166,7 +156,7 @@ std::string serializeToJSON(
         o << "\n";
     }
     o << "],\n";
- 
+
     // Transitions (graph edges)
     o << "\"transitions\": [\n";
     bool firstTrans = true;
@@ -179,8 +169,8 @@ std::string serializeToJSON(
         }
     }
     o << "\n],\n";
- 
-    //action
+
+    // ACTION table
     o << "\"actionTable\": {\n";
     bool firstRow = true;
     for (const auto& [stId, row] : table.action) {
@@ -196,8 +186,8 @@ std::string serializeToJSON(
         o << "}";
     }
     o << "\n},\n";
- 
-    //goto
+
+    // GOTO table
     o << "\"gotoTable\": {\n";
     firstRow = true;
     for (const auto& [stId, row] : table.gotoTable) {
@@ -213,7 +203,7 @@ std::string serializeToJSON(
         o << "}";
     }
     o << "\n},\n";
- 
+
     // Symbol lists (for visualizer column headers)
     o << "\"terminals\": [";
     bool ft = true;
@@ -223,7 +213,7 @@ std::string serializeToJSON(
         o << jStr(t.name);
     }
     o << "],\n";
- 
+
     o << "\"nonTerminals\": [";
     ft = true;
     for (const auto& nt : g.nonTerminals) {
@@ -232,7 +222,7 @@ std::string serializeToJSON(
         o << jStr(nt.name);
     }
     o << "],\n";
- 
+
     // Conflict info
     o << "\"hasConflict\":" << (table.hasConflict ? "true" : "false") << ",\n";
     o << "\"conflicts\": [";
@@ -241,7 +231,7 @@ std::string serializeToJSON(
         o << jStr(table.conflicts[static_cast<size_t>(i)]);
     }
     o << "],\n";
- 
+
     // Parse trace
     o << "\"parseResult\": {\n";
     o << "  \"accepted\":"     << (result.accepted ? "true" : "false") << ",\n";
@@ -278,9 +268,9 @@ std::string serializeToJSON(
     o << "  ]\n}\n}\n";
     return o.str();
 }
- 
-//Human-readable parse trace
- 
+
+// Human-readable parse trace 
+
 void printParseTrace(const ParseResult& result, std::ostream& out) {
     const int W1 = 22, W2 = 18, W3 = 18, W4 = 8;
     out << "\n=== Parse Trace ===\n";
@@ -292,22 +282,22 @@ void printParseTrace(const ParseResult& result, std::ostream& out) {
         << std::setw(W4) << "Action"
         << "Description\n";
     out << std::string(5 + W1 + W2 + W3 + W4 + 30, '-') << "\n";
- 
+
     for (int i = 0; i < static_cast<int>(result.steps.size()); i++) {
         const auto& s = result.steps[static_cast<size_t>(i)];
- 
+
         // State stack string
         std::string ss;
         for (int st : s.stateStack) ss += std::to_string(st) + " ";
- 
+
         // Symbol stack string
         std::string sym = "$ ";
         for (const auto& sy : s.symbolStack) sym += sy + " ";
- 
+
         // Remaining input string
         std::string inp;
         for (const auto& t : s.remainingInput) inp += t + " ";
- 
+
         // Short action code
         std::string code;
         if (s.actionType == "shift") {
@@ -320,13 +310,13 @@ void printParseTrace(const ParseResult& result, std::ostream& out) {
         } else {
             code = "err";
         }
- 
+
         // Truncate long strings for table alignment
         auto trunc = [](const std::string& str, int w) {
             return str.size() > static_cast<size_t>(w) ?
                    str.substr(0, static_cast<size_t>(w - 2)) + ".." : str;
         };
- 
+
         out << std::left
             << std::setw(5)  << (i + 1)
             << std::setw(W1) << trunc(ss,  W1)
@@ -335,13 +325,13 @@ void printParseTrace(const ParseResult& result, std::ostream& out) {
             << std::setw(W4) << code
             << s.action << "\n";
     }
- 
+
     out << "\nResult: " << (result.accepted ? "ACCEPTED" : "REJECTED") << "\n";
     if (!result.errorMessage.empty()) out << "Error:  " << result.errorMessage << "\n";
 }
- 
-//Full deployment report 
- 
+
+//  Full deployment report 
+
 void printFullReport(
     const Grammar&    g,
     const LR1Builder& builder,
@@ -353,4 +343,3 @@ void printFullReport(
     builder.printTable(out);
     printParseTrace(result, out);
 }
- 
